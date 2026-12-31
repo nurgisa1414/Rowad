@@ -187,7 +187,7 @@ main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0
 </dialog>
 <script>
 const $=id=>document.getElementById(id), mm=72/25.4, W=75*mm, H=120*mm;
-let queue=[], result=null, busy=false, current=null, db=null, memory=[];
+let queue=[], result=null, busy=false, current=null, db=null, memory=[], pageObserver=null;
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 
 // Тема
@@ -229,10 +229,12 @@ async function sources(){
   if(/\.pdf$/i.test(f.name)){out.push({name:f.name,data:()=>f.arrayBuffer()});continue}
   try{
    const zip=await JSZip.loadAsync(f);
-   Object.values(zip.files).filter(z=>!z.dir&&/\.pdf$/i.test(z.name)&&!/__MACOSX|(^|\/)\./.test(z.name))
-    .sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))
-    .forEach(z=>out.push({name:z.name,data:()=>z.async('uint8array')}));
-  }catch{bad.push(f.name)}
+   const entries=Object.values(zip.files)
+    .filter(z=>!z.dir&&/\.pdf$/i.test(z.name)&&!/__MACOSX|(^|\/)\./.test(z.name))
+    .sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
+   if(!entries.length)bad.push(f.name+' (PDF не найден)');
+   entries.forEach(z=>out.push({name:z.name,data:()=>z.async('uint8array')}));
+  }catch{bad.push(f.name+' (ZIP повреждён или не читается)')}
  }
  return{out,bad};
 }
@@ -250,11 +252,13 @@ $('run').onclick=async()=>{
  busy=true;render();state('Читаю файлы','Подождите немного',.04);
  try{
   const{out,bad}=await sources(),doc=await PDFLib.PDFDocument.create();
+  if(!out.length)throw Error(bad.length?'В архивах не найдено читаемых PDF-файлов.':'Добавьте ZIP с PDF или отдельные PDF.');
   for(let i=0;i<out.length;i++){
    try{
-    const s=await PDFLib.PDFDocument.load(await out[i].data()),tmp=await PDFLib.PDFDocument.create();
+    const bytes=await out[i].data();
+    const s=await PDFLib.PDFDocument.load(bytes),tmp=await PDFLib.PDFDocument.create();
     // сначала во временный документ, чтобы битый файл не попал в результат частично
-    const view=$('crop').checked&&await js(new Uint8Array(await out[i].data()));let k=0;
+    const view=$('crop').checked?await js(new Uint8Array(bytes)):null;let k=0;
     for(const pg of s.getPages()){k++;await place(tmp,pg,view?await inkBox(view,k):null)}
     if(view)await view.destroy();
     (await doc.copyPages(tmp,tmp.getPageIndices())).forEach(pg=>doc.addPage(pg));
@@ -279,7 +283,7 @@ async function pdf(item){
  return pdfjsLib.getDocument({data:await item.blob.arrayBuffer(),isEvalSupported:false}).promise;
 }
 async function draw(doc,n,cv,width,rot=0){
- const p=await doc.getPage(n),v=p.getViewport({scale:width*Math.min(devicePixelRatio,2)/W,rotation:rot});
+ const p=await doc.getPage(n),rotation=((p.rotate||0)+rot)%360,v=p.getViewport({scale:width*Math.min(devicePixelRatio,2)/W,rotation});
  cv.width=v.width;cv.height=v.height;await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
 }
 async function thumb(item){
@@ -288,7 +292,7 @@ async function thumb(item){
 let dirty=false;
 function mark(v){dirty=v;$('apply').hidden=!v;$('close').textContent='Закрыть';$('dname').textContent='Страниц: '+($('pages').children.length||current.pages)}
 let shown=null,turn=0;
-function drop_(){turn++;shown?.destroy();shown=null}
+function drop_(){turn++;pageObserver?.disconnect();pageObserver=null;shown?.destroy();shown=null}
 async function fill(){
  drop_();const my=turn;
  $('pages').replaceChildren();mark(false);$('q').value='';$('dups').hidden=true;show(false);
@@ -296,6 +300,7 @@ async function fill(){
   const doc=await pdf(current);if(my!==turn){doc.destroy();return}shown=doc;
   const paint=f=>{const cv=el('canvas');f.querySelector('canvas').replaceWith(cv);draw(doc,+f.dataset.i+1,cv,cv.clientWidth||200,+f.dataset.rot).catch(()=>{})};
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);paint(e.target)}}),{root:$('pages'),rootMargin:'300px'});
+  pageObserver=io;
   for(let i=0;i<doc.numPages;i++){
    const f=el('figure'),row=el('div');f.dataset.i=i;f.dataset.rot=0;
    const btn=(text,label,cls,fn)=>{const b=el('button',text,cls);b.setAttribute('aria-label',label);b.onclick=()=>{fn();mark(true)};row.append(b)};
@@ -319,16 +324,22 @@ async function apply(){
  $('apply').disabled=$('dsave').disabled=true;let ok=true;
  try{
   const{PDFDocument,degrees}=PDFLib,src=await PDFDocument.load(await current.blob.arrayBuffer()),out=await PDFDocument.create();
-  const figs=[...$('pages').children],copies=await out.copyPages(src,figs.map(f=>+f.dataset.i));
+  const figs=[...$('pages').children];
+  if(!figs.length)throw Error('Нельзя сохранить PDF без страниц. Верните хотя бы одну страницу.');
+  const copies=await out.copyPages(src,figs.map(f=>+f.dataset.i));
   for(let k=0;k<figs.length;k++){
    const r=+figs[k].dataset.rot;
-   if(r){const p=src.getPage(+figs[k].dataset.i);p.setRotation(degrees(r));await place(out,p)}else out.addPage(copies[k]);
+   if(r){
+    const p=src.getPage(+figs[k].dataset.i),base=((p.getRotation().angle%360)+360)%360;
+    p.setRotation(degrees((base+r)%360));
+    await place(out,p);
+   }else out.addPage(copies[k]);
   }
   current.blob=new Blob([await out.save()],{type:'application/pdf'});current.pages=out.getPageCount();
   await keep(current);
   if(result&&result.id===current.id){result=current;thumb(result);state('Готово','Страниц: '+current.pages,1);$('msg').textContent='Изменения сохранены.'}
   await fill();
- }catch{ok=false;$('dname').textContent='Не удалось сохранить'}
+ }catch(e){ok=false;$('dname').textContent=e?.message||'Не удалось сохранить'}
  $('apply').disabled=$('dsave').disabled=false;return ok;
 }
 function download(item){const a=el('a');a.href=URL.createObjectURL(item.blob);a.download=item.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}

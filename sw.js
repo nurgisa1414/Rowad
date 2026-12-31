@@ -1,4 +1,4 @@
-const CACHE='rowad-v4';
+const CACHE='rowad-v5';
 const SHELL=[
   './',
   './index.html',
@@ -8,12 +8,25 @@ const SHELL=[
   './icon-180.png'
 ];
 
+// Основные библиотеки PDF кэшируются при установке, чтобы приложение
+// могло запускаться офлайн даже до первого открытия экрана обработки.
+const LIBRARIES=[
+  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+];
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await cache.addAll(SHELL);
+    await Promise.allSettled(LIBRARIES.map(async url=>{
+      const response=await fetch(url,{mode:'cors'});
+      if(response.ok)await cache.put(url,response);
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -31,21 +44,18 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => (await caches.match(request)) || (request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
+      caches.match(request).then(cached => cached || fetch(request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(async () => (await caches.match(request)) || (request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
     );
     return;
   }
 
-  // Cache external libraries/fonts after successful use; their outage won't block installation.
-  if (url.protocol === 'https:' && (request.destination === 'script' || request.destination === 'style' || request.destination === 'font')) {
+  if (url.protocol === 'https:' && (request.destination === 'script' || request.destination === 'style' || request.destination === 'font' || url.pathname.endsWith('/pdf.worker.min.js'))) {
     event.respondWith(
       caches.match(request).then(cached => cached || fetch(request).then(response => {
         if (response.ok || response.type === 'opaque') {
