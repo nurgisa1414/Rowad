@@ -158,6 +158,7 @@ main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0
  .panel{min-width:0}
  #files{max-height:420px}
  #asm{min-width:0}
+#inventory{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}#inventory[hidden]{display:none}#inventory .inv-tools{display:flex;gap:8px;flex-wrap:wrap}#inventory input,#inventory select{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;min-width:0}#inventory input{flex:1;min-width:160px}#inventory select{max-width:100%}#inventory-list{max-height:520px;overflow:auto;display:grid;gap:8px}#inventory-list .card{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#inventory-list .card>div:first-child{flex:1;min-width:0}#inventory-list b{display:block;font-weight:600}#inventory-list .tick{height:36px;padding:0 12px;border-radius:9px;background:var(--soft);font-size:13px;white-space:nowrap}#inventory-list .tick.done{background:var(--ink);color:var(--bg)}
 }
 </style>
 </head>
@@ -196,6 +197,8 @@ main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0
    <button class="btn main" id="save" hidden>Скачать</button>
   </div>
   <div id="asm"></div>
+  <button class="btn" id="inventory-toggle" style="width:100%" hidden>Все товары · сортировка</button>
+  <section id="inventory" hidden><h2>Все товары</h2><div class="stats"><div><b id="inv-packed">0</b><span>упаковано</span></div><div><b id="inv-open">0</b><span>не упаковано</span></div></div><div class="inv-tools"><input id="inv-search" type="search" placeholder="Поиск по названию товара"><select id="inv-filter"><option value="all">Все товары</option><option value="open">Не упаковано</option><option value="done">Упаковано</option></select><select id="inv-sort"><option value="status">Сначала не упакованные</option><option value="name">По названию</option></select></div><div id="inventory-list"></div></section>
   <div id="data" hidden>
    <div class="stats"><div><b id="today">0</b><span>страниц сегодня</span></div><div><b id="week">0</b><span>страниц за 7 дней</span></div></div>
   </div>
@@ -381,7 +384,7 @@ async function history_(){
  const when=i=>new Date(i.id).toLocaleString('ru',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
  $('today').textContent=sum(i=>day(i.id)===day(Date.now()));
  $('week').textContent=sum(i=>i.id>Date.now()-7*864e5);
- $('data').hidden=!all.length;assembly(all[0]);
+ $('data').hidden=!all.length;$('inventory-toggle').hidden=!all.length;assembly(all[0]);
  $('hist').hidden=!all.length;$('empty').hidden=!!all.length;
  $('hist').replaceChildren(...all.map(item=>{
   const li=el('li'),d=el('div');d.append(el('b',when(item)),el('span','страниц: '+item.pages,'mono'));
@@ -392,6 +395,33 @@ async function history_(){
   return li}));
 }
 history_();
+
+// Общая сортировка товаров по всем сохранённым накладным
+let inventoryRows=[], inventoryBusy=false;
+$('inventory-toggle').onclick=async()=>{const panel=$('inventory');panel.hidden=!panel.hidden;if(!panel.hidden&&!inventoryRows.length)await loadInventory();};
+$('inv-search').oninput=renderInventory;$('inv-filter').onchange=renderInventory;$('inv-sort').onchange=renderInventory;
+async function loadInventory(){
+ if(inventoryBusy)return;inventoryBusy=true;$('inventory-list').textContent='Собираю список товаров…';
+ try{
+  await ready;let saved=[];try{if(db)saved=await tx('readonly',s=>s.getAll())}catch{}
+  const items=[...new Map([...saved,...memory].map(i=>[i.id,i])).values()].sort((a,b)=>b.id-a.id),a=area();
+  if(!a){$('inventory-list').textContent='Сначала открой сборочный список любого заказа и выбери строки с названием товара.';return}
+  const grouped=new Map();
+  for(const item of items){
+   let doc;try{doc=await pdf(item);const lines=await linesOf(doc);for(let i=0;i<lines.length;i++){const name=product({lines:lines[i]},a);if(!name||name==='Не распознано')continue;const key=`rowad-done:${item.id}:${name}`;if(!grouped.has(key))grouped.set(key,{name,item,key,pages:[],done:store.get(key)==='1'});grouped.get(key).pages.push(i+1);}}catch{}finally{doc?.destroy()}
+  }
+  inventoryRows=[...grouped.values()];renderInventory();
+ }finally{inventoryBusy=false}
+}
+function renderInventory(){
+ const q=$('inv-search').value.trim().toLocaleLowerCase('ru'),filter=$('inv-filter').value,sort=$('inv-sort').value;
+ const packed=inventoryRows.filter(r=>r.done).length;$('inv-packed').textContent=packed;$('inv-open').textContent=inventoryRows.length-packed;
+ let rows=inventoryRows.filter(r=>(!q||r.name.toLocaleLowerCase('ru').includes(q))&&(filter==='all'||(filter==='done'?r.done:!r.done)));
+ rows.sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}):(a,b)=>Number(a.done)-Number(b.done)||a.name.localeCompare(b.name,'ru',{numeric:true}));
+ const list=$('inventory-list');list.replaceChildren();
+ if(!rows.length){list.append(el('p','Ничего не найдено.'));return}
+ rows.forEach(r=>{const c=el('div','', 'card'),info=el('div'),meta=el('span',`${r.item.name} · страниц: ${r.pages.join(', ')}`,'mono'),b=el('b',r.name),t=el('button',r.done?'✓ Упаковано':'Не упаковано','tick');t.classList.toggle('done',r.done);t.onclick=()=>{r.done=!r.done;store.set(r.key,r.done?'1':'0');t.textContent=r.done?'✓ Упаковано':'Не упаковано';t.classList.toggle('done',r.done);renderInventory()};info.append(b,meta);c.append(info,t);list.append(c)});
+}
 
 // Сборка: карточки товаров с фото
 let asmTurn=0;
@@ -437,7 +467,7 @@ async function assembly(item){
     const c=el('div','','card'),info=el('div'),side=el('div','','side'),key=`rowad-done:${item.id}:${name}`,t=el('button','Собрать','tick');
     const set=v=>{c.classList.toggle('done',v);t.textContent=v?'✓ Собрано':'Собрать'};
     info.append(el('b',name),el('span','Заказы: '+pages.join(', '),'mono'));side.append(el('strong',pages.length+' шт.'),t);c.append(picture(name),info,side);productCards.push(c);
-    set(store.get(key)==='1');t.onclick=()=>{const v=!c.classList.contains('done');store.set(key,v?'1':'0');set(v)};
+    set(store.get(key)==='1');t.textContent=c.classList.contains('done')?'✓ Упаковано':'Не упаковано';t.onclick=()=>{const v=!c.classList.contains('done');store.set(key,v?'1':'0');set(v);t.textContent=v?'✓ Упаковано':'Не упаковано';if(!$('inventory').hidden){inventoryRows.forEach(r=>{if(r.key===key)r.done=v});renderInventory()}};
    }
    productCards.unshift(productHead);
   }
