@@ -1,4 +1,4 @@
-const CACHE='rowad-v5';
+const CACHE='rowad-v6.1';
 const SHELL=[
   './',
   './index.html',

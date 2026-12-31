@@ -131,6 +131,34 @@ main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0
 .side{display:grid;justify-items:end;gap:8px}.side strong{font-size:17px}
 .tick{height:34px;padding:0 12px;border-radius:99px;background:var(--soft);font-size:13px;white-space:nowrap}.done .tick{background:var(--acc);color:#fff}.done b,.done .pic{opacity:.45}
 #data{display:grid}#data[hidden]{display:none}
+/* Упаковка заказов: дополнительные состояния используют существующую карточную систему */
+.order-info{min-width:0}.order-info .order-product{display:block;margin-top:4px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.order-state{height:auto;min-height:34px;padding:7px 12px;max-width:132px;white-space:normal;line-height:1.2;text-align:center}.order-state[data-stage="3"]{background:var(--acc);color:#fff}.order-state[data-stage="4"]{background:#16834a;color:#fff}.order-progress{font-size:12px;color:var(--muted);margin:4px 0 10px}.order-reset{font-size:11px;color:var(--muted);padding:4px 6px}
+
+/* ROWAD v6.1 — широкая компоновка без изменения мобильного интерфейса */
+@media (min-width:701px) and (max-width:859px){
+ header,main{max-width:780px}
+ main{padding-left:24px;padding-right:24px}
+ .work{grid-template-columns:minmax(0,1fr);gap:24px}
+ .stage{display:grid;justify-items:center}
+ .stage>.mono{display:block}
+ .stack{width:min(100%,560px)}
+ #label{width:100%!important;height:112px;aspect-ratio:auto;border:1px solid var(--line);border-radius:16px;padding:12px 16px;grid-template-columns:56px minmax(0,1fr);column-gap:14px;place-content:center stretch;justify-items:start;text-align:left}
+}
+@media (min-width:860px){
+ header,main{max-width:1180px}
+ header{padding-left:28px;padding-right:28px}
+ main{padding:24px 28px 80px}
+ .work{grid-template-columns:minmax(300px,.82fr) minmax(0,1.18fr);gap:52px}
+ .stage{display:grid;justify-items:center;align-content:start}
+ .stage>.mono{display:block}
+ .stack{width:100%;display:grid;justify-items:center}
+ #label{width:min(300px,100%)!important;height:auto;aspect-ratio:5/8;border:1px solid var(--line);border-radius:18px;padding:24px;grid-template-columns:minmax(0,1fr);place-content:center;justify-items:center;text-align:center}
+ #ico{grid-row:auto;width:56px;height:56px;border-radius:16px;background:var(--soft);display:grid;place-items:center;margin:0 auto 12px;color:var(--acc)}
+ #sub{margin-top:6px}
+ .panel{min-width:0}
+ #files{max-height:420px}
+ #asm{min-width:0}
+}
 </style>
 </head>
 <body>
@@ -187,7 +215,7 @@ main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0
 </dialog>
 <script>
 const $=id=>document.getElementById(id), mm=72/25.4, W=75*mm, H=120*mm;
-let queue=[], result=null, busy=false, current=null, db=null, memory=[], pageObserver=null;
+let queue=[], result=null, busy=false, current=null, db=null, memory=[];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 
 // Тема
@@ -229,12 +257,10 @@ async function sources(){
   if(/\.pdf$/i.test(f.name)){out.push({name:f.name,data:()=>f.arrayBuffer()});continue}
   try{
    const zip=await JSZip.loadAsync(f);
-   const entries=Object.values(zip.files)
-    .filter(z=>!z.dir&&/\.pdf$/i.test(z.name)&&!/__MACOSX|(^|\/)\./.test(z.name))
-    .sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
-   if(!entries.length)bad.push(f.name+' (PDF не найден)');
-   entries.forEach(z=>out.push({name:z.name,data:()=>z.async('uint8array')}));
-  }catch{bad.push(f.name+' (ZIP повреждён или не читается)')}
+   Object.values(zip.files).filter(z=>!z.dir&&/\.pdf$/i.test(z.name)&&!/__MACOSX|(^|\/)\./.test(z.name))
+    .sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))
+    .forEach(z=>out.push({name:z.name,data:()=>z.async('uint8array')}));
+  }catch{bad.push(f.name)}
  }
  return{out,bad};
 }
@@ -252,13 +278,11 @@ $('run').onclick=async()=>{
  busy=true;render();state('Читаю файлы','Подождите немного',.04);
  try{
   const{out,bad}=await sources(),doc=await PDFLib.PDFDocument.create();
-  if(!out.length)throw Error(bad.length?'В архивах не найдено читаемых PDF-файлов.':'Добавьте ZIP с PDF или отдельные PDF.');
   for(let i=0;i<out.length;i++){
    try{
-    const bytes=await out[i].data();
-    const s=await PDFLib.PDFDocument.load(bytes),tmp=await PDFLib.PDFDocument.create();
+    const s=await PDFLib.PDFDocument.load(await out[i].data()),tmp=await PDFLib.PDFDocument.create();
     // сначала во временный документ, чтобы битый файл не попал в результат частично
-    const view=$('crop').checked?await js(new Uint8Array(bytes)):null;let k=0;
+    const view=$('crop').checked&&await js(new Uint8Array(await out[i].data()));let k=0;
     for(const pg of s.getPages()){k++;await place(tmp,pg,view?await inkBox(view,k):null)}
     if(view)await view.destroy();
     (await doc.copyPages(tmp,tmp.getPageIndices())).forEach(pg=>doc.addPage(pg));
@@ -283,7 +307,7 @@ async function pdf(item){
  return pdfjsLib.getDocument({data:await item.blob.arrayBuffer(),isEvalSupported:false}).promise;
 }
 async function draw(doc,n,cv,width,rot=0){
- const p=await doc.getPage(n),rotation=((p.rotate||0)+rot)%360,v=p.getViewport({scale:width*Math.min(devicePixelRatio,2)/W,rotation});
+ const p=await doc.getPage(n),v=p.getViewport({scale:width*Math.min(devicePixelRatio,2)/W,rotation:rot});
  cv.width=v.width;cv.height=v.height;await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
 }
 async function thumb(item){
@@ -292,7 +316,7 @@ async function thumb(item){
 let dirty=false;
 function mark(v){dirty=v;$('apply').hidden=!v;$('close').textContent='Закрыть';$('dname').textContent='Страниц: '+($('pages').children.length||current.pages)}
 let shown=null,turn=0;
-function drop_(){turn++;pageObserver?.disconnect();pageObserver=null;shown?.destroy();shown=null}
+function drop_(){turn++;shown?.destroy();shown=null}
 async function fill(){
  drop_();const my=turn;
  $('pages').replaceChildren();mark(false);$('q').value='';$('dups').hidden=true;show(false);
@@ -300,7 +324,6 @@ async function fill(){
   const doc=await pdf(current);if(my!==turn){doc.destroy();return}shown=doc;
   const paint=f=>{const cv=el('canvas');f.querySelector('canvas').replaceWith(cv);draw(doc,+f.dataset.i+1,cv,cv.clientWidth||200,+f.dataset.rot).catch(()=>{})};
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);paint(e.target)}}),{root:$('pages'),rootMargin:'300px'});
-  pageObserver=io;
   for(let i=0;i<doc.numPages;i++){
    const f=el('figure'),row=el('div');f.dataset.i=i;f.dataset.rot=0;
    const btn=(text,label,cls,fn)=>{const b=el('button',text,cls);b.setAttribute('aria-label',label);b.onclick=()=>{fn();mark(true)};row.append(b)};
@@ -324,22 +347,16 @@ async function apply(){
  $('apply').disabled=$('dsave').disabled=true;let ok=true;
  try{
   const{PDFDocument,degrees}=PDFLib,src=await PDFDocument.load(await current.blob.arrayBuffer()),out=await PDFDocument.create();
-  const figs=[...$('pages').children];
-  if(!figs.length)throw Error('Нельзя сохранить PDF без страниц. Верните хотя бы одну страницу.');
-  const copies=await out.copyPages(src,figs.map(f=>+f.dataset.i));
+  const figs=[...$('pages').children],copies=await out.copyPages(src,figs.map(f=>+f.dataset.i));
   for(let k=0;k<figs.length;k++){
    const r=+figs[k].dataset.rot;
-   if(r){
-    const p=src.getPage(+figs[k].dataset.i),base=((p.getRotation().angle%360)+360)%360;
-    p.setRotation(degrees((base+r)%360));
-    await place(out,p);
-   }else out.addPage(copies[k]);
+   if(r){const p=src.getPage(+figs[k].dataset.i);p.setRotation(degrees(r));await place(out,p)}else out.addPage(copies[k]);
   }
   current.blob=new Blob([await out.save()],{type:'application/pdf'});current.pages=out.getPageCount();
   await keep(current);
   if(result&&result.id===current.id){result=current;thumb(result);state('Готово','Страниц: '+current.pages,1);$('msg').textContent='Изменения сохранены.'}
   await fill();
- }catch(e){ok=false;$('dname').textContent=e?.message||'Не удалось сохранить'}
+ }catch{ok=false;$('dname').textContent='Не удалось сохранить'}
  $('apply').disabled=$('dsave').disabled=false;return ok;
 }
 function download(item){const a=el('a');a.href=URL.createObjectURL(item.blob);a.download=item.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
@@ -390,24 +407,41 @@ async function assembly(item){
  let doc;
  try{
   doc=await pdf(item);const all=await linesOf(doc),a=area(),head=el('h2'),cards=[];
-  const count=()=>head.textContent=a?`Собрано ${cards.filter(c=>c.classList.contains('done')).length} из ${cards.length}`:'Заказы';
+  const stages=['Не собрано','Собрано','Проверено','Упаковано','Отгружено'];
+  const statusKey=n=>`rowad-order:${item.id}:${n}`;
+  const getStage=n=>{const v=Number(store.get(statusKey(n))||0);return Number.isInteger(v)&&v>=0&&v<stages.length?v:0};
+  const progress=el('p','','order-progress');
+  const updateHead=()=>{head.textContent=`Упаковка · ${cards.filter(c=>+c.dataset.stage===4).length} из ${cards.length} отгружено`;progress.textContent=`Завершено этапов: ${cards.reduce((sum,c)=>sum+(+c.dataset.stage),0)} из ${cards.length*4}`};
+  for(let n=1;n<=doc.numPages;n++){
+   const c=el('div','','card'),pic=el('div','','pic'),cv=el('canvas'),info=el('div','','order-info'),side=el('div','','side'),state=el('button','','tick order-state'),reset=el('button','Сброс','order-reset');
+   pic.append(cv);await draw(doc,n,cv,72);
+   const productName=a?product({lines:all[n-1]},a):'';
+   const title=all[n-1]?.[0]?.t||'Заказ '+n;
+   info.append(el('b',title),el('span','Заказ · страница '+n,'mono'));
+   if(a)info.append(el('span',productName,'order-product'));
+   c.dataset.stage=String(getStage(n));
+   const renderState=()=>{const v=+c.dataset.stage;state.textContent=stages[v];state.dataset.stage=String(v);state.setAttribute('aria-label',`Заказ ${n}: ${stages[v]}. Нажмите для следующего этапа.`);updateHead()};
+   state.onclick=()=>{const v=Math.min(+c.dataset.stage+1,stages.length-1);c.dataset.stage=String(v);store.set(statusKey(n),String(v));renderState()};
+   reset.onclick=()=>{c.dataset.stage='0';store.set(statusKey(n),'0');renderState()};
+   const open=el('button','PDF','order-reset');open.onclick=()=>open_(item);
+   side.append(state,reset,open);c.append(pic,info,side);cards.push(c);renderState();
+  }
+  const pick=button('Открыть сборочный список товаров',async()=>{current=item;$('dlg').showModal();await fill();goods()});pick.style.width='100%';
+  if(my!==asmTurn)return;
+  updateHead();
+  const productCards=[];
   if(a){
-   const m=new Map();all.forEach((lines,i)=>{const p=product({lines},a);if(!m.has(p))m.set(p,[]);m.get(p).push(i+1)});
-   for(const [name,pages] of [...m].sort((x,y)=>y[1].length-x[1].length)){
+   const groups=new Map();all.forEach((lines,i)=>{const name=product({lines},a);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(i+1)});
+   const productHead=el('h2','Товары для сборки');
+   for(const [name,pages] of [...groups].sort((x,y)=>y[1].length-x[1].length)){
     const c=el('div','','card'),info=el('div'),side=el('div','','side'),key=`rowad-done:${item.id}:${name}`,t=el('button','Собрать','tick');
-    const set=v=>{c.classList.toggle('done',v);t.textContent=v?'✓ Собрано':'Собрать';count()};
-    info.append(el('b',name),el('span','стр. '+pages.join(', '),'mono'));side.append(el('strong',pages.length+' шт.'),t);c.append(picture(name),info,side);cards.push(c);
+    const set=v=>{c.classList.toggle('done',v);t.textContent=v?'✓ Собрано':'Собрать'};
+    info.append(el('b',name),el('span','Заказы: '+pages.join(', '),'mono'));side.append(el('strong',pages.length+' шт.'),t);c.append(picture(name),info,side);productCards.push(c);
     set(store.get(key)==='1');t.onclick=()=>{const v=!c.classList.contains('done');store.set(key,v?'1':'0');set(v)};
    }
-  }else{
-   for(let n=1;n<=Math.min(doc.numPages,30);n++){
-    const c=el('div','','card'),pic=el('div','','pic'),cv=el('canvas'),info=el('div'),o=el('button','Открыть','tick');
-    pic.append(cv);await draw(doc,n,cv,72);info.append(el('b',all[n-1][0]?.t||'Накладная '+n),el('span','стр. '+n,'mono'));o.onclick=()=>open_(item);c.append(pic,info,o);cards.push(c);
-   }
+   productCards.unshift(productHead);
   }
-  if(my!==asmTurn)return;count();
-  const pick=button('Показать фото товаров и сборку',async()=>{current=item;$('dlg').showModal();await fill();goods(true)});pick.style.width='100%';
-  box.replaceChildren(head,...(a?[]:[pick]),...cards);
+  box.replaceChildren(head,progress,pick,...cards,...productCards);
  }catch{}finally{doc?.destroy()}
 }
 
@@ -469,9 +503,34 @@ $('a4').onclick=async()=>{
  download({name:'a4-'+current.name,blob:new Blob([await out.save()],{type:'application/pdf'})});
 };
 const fileOf=i=>new File([i.blob],i.name,{type:'application/pdf'});
-if(matchMedia('(pointer:fine)').matches){$('print').hidden=false;$('print').onclick=async()=>{
- if(!await apply())return;
- $('printer')?.remove();const f=el('iframe');f.id='printer';f.style.cssText='position:fixed;width:0;height:0;border:0';f.src=URL.createObjectURL(current.blob);f.onload=()=>f.contentWindow.print();document.body.append(f)}}
+// Печать доступна и на компьютере, и на телефоне.
+$('print').hidden=false;
+$('print').onclick=async()=>{
+ const mobile=matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ // На телефоне заранее открываем вкладку в рамках пользовательского нажатия:
+ // это снижает вероятность блокировки popup после асинхронного сохранения.
+ const tab=mobile?window.open('about:blank','_blank'):null;
+ if(mobile&&!tab){
+  if(!await apply())return;
+  download(current);
+  $('dname').textContent='PDF скачан — откройте его и выберите «Печать»';
+  return;
+ }
+ if(!await apply()){if(tab)tab.close();return}
+ const url=URL.createObjectURL(current.blob);
+ if(mobile){
+  try{tab.location.href=url;tab.opener=null}
+  catch{tab.close();download(current);$('dname').textContent='PDF скачан — откройте его и выберите «Печать»'}
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+ }else{
+  $('printer')?.remove();
+  const f=el('iframe');f.id='printer';
+  f.style.cssText='position:fixed;width:0;height:0;border:0';
+  f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch{download(current)}};
+  f.src=url;document.body.append(f);
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+ }
+};
 if(navigator.canShare?.({files:[new File([''],'a.pdf',{type:'application/pdf'})]})){$('share').hidden=false;$('share').onclick=async()=>{
  if(!await apply())return;
  try{await navigator.share({files:[fileOf(current)]})}catch(e){if(e.name!=='AbortError')$('dname').textContent='Нажмите ещё раз'}}}
