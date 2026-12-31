@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ROWAD — накладные Kaspi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c1d1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ROWAD">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#f5f5f6;--surface:#fff;--ink:#1c1d1f;--muted:#6c6e73;--line:#e2e3e6;--soft:#ececee;--e:cubic-bezier(.22,1,.36,1);color-scheme:light}
+:root[data-theme=dark]{--bg:#141517;--surface:#1d1e21;--ink:#f2f2f3;--muted:#9a9ca2;--line:#2f3135;--soft:#292a2e;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;padding:env(safe-area-inset-top) 0 0}
+h1,h2,.brand{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,sans-serif;letter-spacing:-.022em}
+body{font-optical-sizing:auto;font-variant-numeric:tabular-nums}h1{font-size:32px;line-height:1.12;font-weight:700;letter-spacing:-.032em;margin-bottom:6px;text-wrap:balance}h2{font-size:17px;font-weight:600}
+.mono{font:12px ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted)}
+p{color:var(--muted)}
+[hidden]{display:none!important}
+button{font:inherit;font-weight:500;color:inherit;border:0;background:none;cursor:pointer;transition:transform .35s var(--e),background-color .25s,opacity .25s}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35;cursor:default;transform:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+header{max-width:1000px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:18px 20px}
+.brand{font-size:19px;font-weight:700;letter-spacing:.04em}
+nav{display:flex;position:relative;background:var(--soft);border-radius:99px;padding:4px}
+nav button{position:relative;width:104px;height:36px;font-size:14px}
+#pill{position:absolute;top:4px;left:4px;width:104px;height:36px;border-radius:99px;background:var(--surface);border:1px solid var(--line);transition:transform .55s var(--e)}
+main{max-width:1000px;margin:auto;padding:12px 20px 130px}
+.view{animation:in .6s var(--e)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px;align-items:start}
+.stage{display:grid;justify-items:center;gap:8px}
+#label{position:relative;width:min(300px,70vw);aspect-ratio:5/8;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;transition:transform .5s var(--e),border-color .25s}
+#label.over{transform:scale(1.025);border-color:var(--ink)}
+#label>*{position:relative}
+#fill{position:absolute!important;inset:0;background:var(--soft);transform:scaleY(0);transform-origin:bottom;transition:transform .6s var(--e)}
+#thumb{position:absolute!important;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;animation:in .7s var(--e)}
+#big{font-size:19px;font-weight:600;letter-spacing:-.015em}
+#sub{font-size:13px;margin-top:6px}
+.panel{display:grid;gap:16px}
+ul{list-style:none;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;max-height:340px;overflow:auto}
+li{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;animation:in .45s var(--e)}
+li+li{border-top:1px solid var(--line)}
+li div{flex:1;min-width:0}
+li b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{padding:8px 10px;border-radius:9px;font-size:13px}
+li button:hover{background:var(--soft)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.btn.main{flex:1;background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#msg{font-size:13px;min-height:20px}
+dialog{width:min(820px,100%);height:min(88vh,900px);max-width:100%;margin:auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;animation:sheet .55s var(--e)}
+dialog.closing{animation:sheet .25s ease reverse forwards}
+dialog::backdrop{background:#0007;backdrop-filter:blur(6px)}
+@keyframes sheet{from{opacity:0;transform:translateY(40px) scale(.97)}}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 12px 20px;border-bottom:1px solid var(--line)}
+#pages{overflow:auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;align-content:start}
+#pages canvas{width:100%;aspect-ratio:5/8;background:#fff;border:1px solid var(--line);border-radius:6px}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
+.stats{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line)}
+.stats div{padding:14px 0}.stats div+div{border-left:1px solid var(--line);padding-left:18px}
+.stats b{display:block;font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.stats span{font-size:13px;color:var(--muted)}
+#last{display:flex;justify-content:space-between;align-items:center;gap:12px}
+figure{animation:in .45s var(--e)}
+figure div{display:flex;justify-content:space-between;margin-top:6px}
+figure button{min-width:34px;height:36px;border-radius:9px;background:var(--soft);font-size:13px;padding:0 8px}
+figure:first-child .l,figure:last-child .r,figure:only-child .del{opacity:.3;pointer-events:none}
+.bar{flex-wrap:wrap;gap:8px}.bar .btn{height:40px;padding:0 12px}
+@media(max-width:700px){
+ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--line);box-shadow:0 8px 30px #0002}
+ nav button,#pill{height:46px}
+ #pill{background:var(--soft)}
+ .work{grid-template-columns:minmax(0,1fr);gap:24px}
+ #label{width:min(230px,62vw)}
+ .actions{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:2}
+ dialog{height:92vh;margin-bottom:0;border-radius:22px 22px 0 0}
+ #pages{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*,::view-transition-old(root),::view-transition-new(root){animation:none!important;transition:none!important}}
+#pages,#goods{flex:1;overflow:auto;min-height:0}#goods{padding:16px 20px}#goods ul{max-height:none;margin:12px 0}#goods label{display:block;padding:8px 0}
+.tools{display:flex;gap:8px;overflow-x:auto;padding:8px 12px;flex:none}.tools>*{flex:none;height:40px}
+.tools .btn{padding:0 14px}
+#q{font-size:16px;font-family:inherit;width:180px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.dup canvas{outline:2px dashed var(--ink);outline-offset:3px}
+/* Система: шаг 4px, радиусы 12/16/24, границы вместо декора */
+h1{font-size:28px;margin:0}.title{grid-column:1/-1}.work{row-gap:20px}
+.view{animation:fade .35s var(--e)}@keyframes fade{from{opacity:0}}
+.brand{font-size:15px;letter-spacing:.14em}
+#theme{width:36px;height:36px!important;padding:0!important;border:0;background:none;display:grid;place-items:center}
+nav button,#pill{width:132px}nav button{display:flex;align-items:center;justify-content:center;gap:7px;z-index:1;color:var(--muted)}nav button.on{color:var(--ink)}
+.stage{gap:10px}.stack{animation:in .6s var(--e)}
+#label{border-radius:12px;box-shadow:0 1px 2px #0000000d}#ico{margin-bottom:12px}#big{font-size:17px}
+.panel{gap:12px}.stats b{font-size:24px}
+#last{font-size:13px}#last .btn{height:36px;border:0;background:var(--soft);font-size:13px}
+label:has(#crop){display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+#crop{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;transition:background .3s}
+#crop::before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .35s var(--e)}
+#crop:checked{background:var(--ink)}#crop:checked::before{transform:translateX(18px);background:var(--bg)}
+.btn{height:48px;border-radius:12px;font-weight:600}ul{border-radius:12px}
+.tools>input{height:36px}#hist li,#recent li{flex-wrap:wrap}#hist li div,#recent li div{flex-basis:100%}.tools>.btn{height:36px;border:0;background:var(--soft);border-radius:10px;font-size:14px}
+@media(max-width:700px){
+ main{padding-bottom:calc(172px + env(safe-area-inset-bottom))}#label{width:min(230px,60vw)}
+ .actions{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;flex-wrap:nowrap;padding:8px 8px 68px;border-radius:24px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 8px 24px #00000014}
+ .actions .btn{border-radius:16px;padding:0 14px;white-space:nowrap;min-width:0}
+ nav{left:21px;right:21px;transform:none;padding:0;border:0;border-radius:16px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;bottom:calc(21px + env(safe-area-inset-bottom))}
+ body:has(#v0[hidden]) nav{background:var(--surface);box-shadow:0 0 0 8px var(--surface),0 0 0 9px var(--line)}
+ nav button{flex:1;width:auto;height:52px;flex-direction:column;gap:2px;font-size:11px;font-weight:600}
+ #pill{left:0;top:0;width:50%;height:52px;border:0;border-radius:16px;background:var(--soft)}
+}
+/* стиль приложения продавца */
+:root{--bg:#f2f3f5;--acc:#1f6feb}:root[data-theme=dark]{--acc:#3b82f6}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+main{max-width:640px}header{max-width:640px}.work{grid-template-columns:minmax(0,1fr);gap:12px}
+.stage{display:block;width:100%}.stage>.mono{display:none}#asm h2{margin-top:4px}.stack{padding:0;animation:none;width:100%}
+#label{width:100%!important;aspect-ratio:auto;height:112px;border:0;border-radius:16px;padding:12px 16px;grid-template-columns:56px minmax(0,1fr);column-gap:14px;place-content:center stretch;justify-items:start;text-align:left}
+#ico{grid-row:span 2;width:56px;height:56px;border-radius:16px;background:var(--soft);display:grid;place-items:center;margin:0;color:var(--acc)}#sub{margin:0}
+#label #thumb{inset:auto;left:16px;top:12px;width:56px;height:88px}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;background:var(--surface);border-radius:16px;margin-top:8px;animation:in .45s var(--e)}
+.card b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500}.card .mono{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pic{width:72px;height:72px;border-radius:12px;background:var(--soft);display:grid;place-items:center;overflow:hidden;cursor:pointer;font-size:12px;color:var(--muted)}.pic img{width:100%;height:100%;object-fit:cover}.pic canvas{width:100%;height:100%;object-fit:contain}
+.side{display:grid;justify-items:end;gap:8px}.side strong{font-size:17px}
+.tick{height:34px;padding:0 12px;border-radius:99px;background:var(--soft);font-size:13px;white-space:nowrap}.done .tick{background:var(--acc);color:#fff}.done b,.done .pic{opacity:.45}
+#data{display:grid}#data[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+ <span class="brand">ROWAD</span>
+ <nav aria-label="Разделы">
+  <span id="pill"></span>
+  <button data-v="0" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v18l-2.500-1.500L12 21l-2.500-1.500L7 21zM10 8h4M10 12h4"/></svg>Накладные</button>
+  <button data-v="1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>История</button>
+ </nav>
+ <button id="theme" class="btn" style="height:40px;padding:0 14px"></button>
+</header>
+<main>
+<section class="view work" id="v0">
+ <h1 class="title">Накладные</h1>
+ <div class="stage">
+  
+  <div class="stack"><button id="label" aria-label="Выбрать файлы или открыть предпросмотр">
+   <span id="fill"></span>
+   <span id="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></span>
+   <span id="big">Добавьте архив</span>
+   <p id="sub">ZIP или PDF из Kaspi</p>
+  </button>
+  </div>
+  <span class="mono">75 × 120 мм. Обработка на устройстве</span>
+ </div>
+ <div class="panel">
+  <ul id="files" hidden></ul>
+  <label><input type="checkbox" id="crop"> Обрезать белые поля (для листов A4)</label>
+  <p id="msg" role="status"></p>
+  <div class="actions">
+   <button class="btn" id="add">Добавить</button>
+   <button class="btn main" id="run" disabled>Объединить</button>
+   <button class="btn" id="view" hidden>Просмотр</button>
+   <button class="btn main" id="save" hidden>Скачать</button>
+  </div>
+  <div id="asm"></div>
+  <div id="data" hidden>
+   <div class="stats"><div><b id="today">0</b><span>страниц сегодня</span></div><div><b id="week">0</b><span>страниц за 7 дней</span></div></div>
+  </div>
+ </div>
+ <input type="file" id="input" accept=".zip,.pdf" multiple hidden>
+</section>
+<section class="view" id="v1" hidden>
+ <h1>История</h1>
+ <p id="empty" style="margin:8px 0">Здесь появятся готовые файлы. Объедините первые накладные.</p>
+ <ul id="hist" hidden style="margin-top:16px;max-height:none"></ul>
+</section>
+</main>
+<dialog id="dlg">
+ <div class="bar"><h2 id="dname"></h2><div><button class="btn main" id="apply" hidden>Сохранить</button> <button class="btn" id="dsave">Скачать</button> <button class="btn" id="close">Закрыть</button></div></div>
+ <div class="tools"><input id="q" type="search" placeholder="Поиск" aria-label="Поиск"><button class="btn" id="bg">Товары</button><button class="btn" id="dups" hidden></button><button class="btn" id="a4">Скачать A4 ×4</button><button class="btn" id="print" hidden>Печать</button><button class="btn" id="share" hidden>Поделиться</button></div>
+ <div id="pages"></div><div id="goods" hidden></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), mm=72/25.4, W=75*mm, H=120*mm;
+let queue=[], result=null, busy=false, current=null, db=null, memory=[];
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+
+// Тема
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+function theme(t){document.documentElement.dataset.theme=t;$('theme').innerHTML=t==='dark'?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></svg>';$('theme').setAttribute('aria-label',t==='dark'?'Светлая тема':'Тёмная тема')}
+theme(store.get('rowad-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';store.set('rowad-theme',t);document.startViewTransition?document.startViewTransition(()=>theme(t)):theme(t)};
+
+// Разделы
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const i=+b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));$('pill').style.transform=`translateX(${i*100}%)`;$('v0').hidden=i!==0;$('v1').hidden=i!==1;if(i)history_()});
+
+// Файлы
+function render(){
+ $('files').replaceChildren(...queue.map((f,i)=>{const li=el('li'),d=el('div'),x=el('button','Убрать');d.append(el('b',f.name),el('span',(f.size/1024).toFixed(0)+' КБ','mono'));x.disabled=busy;x.onclick=()=>{queue.splice(i,1);reset();render()};li.append(d,x);return li}));
+ $('files').hidden=!queue.length||!!result;$('label').classList.toggle('busy',busy);$('label').parentNode.classList.toggle('has',!!queue.length);
+ $('run').disabled=busy||!queue.length;$('add').disabled=$('crop').disabled=busy;
+ $('run').hidden=!!result;$('view').hidden=$('save').hidden=!result;
+}
+function state(big,sub,p=0){$('big').textContent=big;$('sub').textContent=sub;$('fill').style.transform=`scaleY(${p})`}
+function reset(){result=null;$('thumb')?.remove();$('msg').textContent='';state(queue.length?'Готово к объединению':'Добавьте архив',queue.length?'Файлов: '+queue.length:'ZIP или PDF из Kaspi')}
+function add(list){
+ if(busy)return;
+ const ok=[...list].filter(f=>/\.(zip|pdf)$/i.test(f.name));
+ if(result)queue=[];
+ queue.push(...ok);reset();render();
+ if(ok.length<list.length)$('msg').textContent='Принимаются только ZIP и PDF.';
+}
+$('add').onclick=()=>$('input').click();
+$('label').onclick=()=>{if(!busy)result?open_(result):$('input').click()};
+$('input').onchange=e=>{add(e.target.files);e.target.value=''};
+addEventListener('dragover',e=>{e.preventDefault();$('label').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('label').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('label').classList.remove('over');add(e.dataTransfer.files)});
+
+// Обработка
+async function sources(){
+ const out=[],bad=[];
+ for(const f of queue){
+  if(/\.pdf$/i.test(f.name)){out.push({name:f.name,data:()=>f.arrayBuffer()});continue}
+  try{
+   const zip=await JSZip.loadAsync(f);
+   Object.values(zip.files).filter(z=>!z.dir&&/\.pdf$/i.test(z.name)&&!/__MACOSX|(^|\/)\./.test(z.name))
+    .sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))
+    .forEach(z=>out.push({name:z.name,data:()=>z.async('uint8array')}));
+  }catch{bad.push(f.name)}
+ }
+ return{out,bad};
+}
+// Каждая страница целиком вписывается в 75 × 120 мм с учётом поворота
+async function place(doc,src,box){
+ if(!src.node.Contents())return;
+ const c=box||src.getCropBox(),a=((src.getRotation().angle%360)+360)%360;
+ const p=await doc.embedPage(src,{left:c.x,bottom:c.y,right:c.x+c.width,top:c.y+c.height});
+ const side=a%180!==0,w=side?p.height:p.width,h=side?p.width:p.height,s=Math.min(W/w,H/h),dw=w*s,dh=h*s,x=(W-dw)/2,y=(H-dh)/2;
+ const at={0:[x,y],90:[x,y+dh],180:[x+dw,y+dh],270:[x+dw,y]}[a];
+ doc.addPage([W,H]).drawPage(p,{x:at[0],y:at[1],xScale:s,yScale:s,rotate:PDFLib.degrees(-a)});
+}
+$('run').onclick=async()=>{
+ if(!window.PDFLib||!window.JSZip){$('msg').textContent='Библиотеки не загрузились. Проверьте интернет и обновите страницу.';return}
+ busy=true;render();state('Читаю файлы','Подождите немного',.04);
+ try{
+  const{out,bad}=await sources(),doc=await PDFLib.PDFDocument.create();
+  for(let i=0;i<out.length;i++){
+   try{
+    const s=await PDFLib.PDFDocument.load(await out[i].data()),tmp=await PDFLib.PDFDocument.create();
+    // сначала во временный документ, чтобы битый файл не попал в результат частично
+    const view=$('crop').checked&&await js(new Uint8Array(await out[i].data()));let k=0;
+    for(const pg of s.getPages()){k++;await place(tmp,pg,view?await inkBox(view,k):null)}
+    if(view)await view.destroy();
+    (await doc.copyPages(tmp,tmp.getPageIndices())).forEach(pg=>doc.addPage(pg));
+   }catch{bad.push(out[i].name)}
+   state(Math.round((i+1)/out.length*100)+' %',`${i+1} из ${out.length}`,(i+1)/out.length);
+   await new Promise(requestAnimationFrame);
+  }
+  const n=doc.getPageCount();
+  if(!n)throw Error('Не найдено ни одной читаемой страницы. Проверьте архив.');
+  result={id:Date.now(),name:`rowad-${new Date().toLocaleDateString('sv')}.pdf`,pages:n,blob:new Blob([await doc.save()],{type:'application/pdf'})};
+  state('Готово','Страниц: '+n,1);
+  $('msg').textContent=bad.length?`Пропущено (${bad.length}): ${bad.join(', ')}`:`Объединено страниц: ${n}.`;
+  await keep(result);thumb(result);
+  try{const doc=await pdf(result),d=twins(await linesOf(doc)).length;doc.destroy();if(d)$('msg').textContent+=` Похоже на дубли: ${d}. Проверьте в предпросмотре.`}catch{}
+ }catch(e){state('Не получилось',e.message)}
+ busy=false;render();
+};
+
+// Просмотр и скачивание
+async function pdf(item){
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ return pdfjsLib.getDocument({data:await item.blob.arrayBuffer(),isEvalSupported:false}).promise;
+}
+async function draw(doc,n,cv,width,rot=0){
+ const p=await doc.getPage(n),v=p.getViewport({scale:width*Math.min(devicePixelRatio,2)/W,rotation:rot});
+ cv.width=v.width;cv.height=v.height;await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
+}
+async function thumb(item){
+ try{const cv=el('canvas');cv.id='thumb';const d=await pdf(item);await draw(d,1,cv,300);d.destroy();if(result===item){$('thumb')?.remove();$('label').append(cv)}}catch{}
+}
+let dirty=false;
+function mark(v){dirty=v;$('apply').hidden=!v;$('close').textContent='Закрыть';$('dname').textContent='Страниц: '+($('pages').children.length||current.pages)}
+let shown=null,turn=0;
+function drop_(){turn++;shown?.destroy();shown=null}
+async function fill(){
+ drop_();const my=turn;
+ $('pages').replaceChildren();mark(false);$('q').value='';$('dups').hidden=true;show(false);
+ try{
+  const doc=await pdf(current);if(my!==turn){doc.destroy();return}shown=doc;
+  const paint=f=>{const cv=el('canvas');f.querySelector('canvas').replaceWith(cv);draw(doc,+f.dataset.i+1,cv,cv.clientWidth||200,+f.dataset.rot).catch(()=>{})};
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);paint(e.target)}}),{root:$('pages'),rootMargin:'300px'});
+  for(let i=0;i<doc.numPages;i++){
+   const f=el('figure'),row=el('div');f.dataset.i=i;f.dataset.rot=0;
+   const btn=(text,label,cls,fn)=>{const b=el('button',text,cls);b.setAttribute('aria-label',label);b.onclick=()=>{fn();mark(true)};row.append(b)};
+   btn('←','Переместить раньше','l',()=>f.previousElementSibling?.before(f));
+   btn('→','Переместить позже','r',()=>f.nextElementSibling?.after(f));
+   btn('↻','Повернуть','',()=>{f.dataset.rot=(+f.dataset.rot+90)%360;paint(f)});
+   btn('✕','Убрать страницу','del',()=>f.remove());
+   f.append(el('canvas'),row);$('pages').append(f);io.observe(f);
+  }
+  mark(false);
+  const all=await linesOf(doc);if(my!==turn)return;const d=twins(all);
+  figs().forEach(f=>{const i=+f.dataset.i;f.lines=all[i];f.text=all[i].map(l=>l.t).join(' ');f.classList.toggle('dup',d.includes(i))});
+  const left=figs().filter(f=>f.classList.contains('dup')).length;
+  $('dups').hidden=!left;$('dups').textContent='Убрать дубли: '+left;if($('q').value)$('q').oninput();
+ }catch{if(my===turn)$('pages').textContent='Предпросмотр не открылся. Скачайте PDF.'}
+}
+function open_(item){current=item;$('pages').replaceChildren();mark(false);$('dlg').showModal();fill()}
+// Пересборка PDF после изменения порядка, поворота или удаления
+async function apply(){
+ if(!dirty)return true;
+ $('apply').disabled=$('dsave').disabled=true;let ok=true;
+ try{
+  const{PDFDocument,degrees}=PDFLib,src=await PDFDocument.load(await current.blob.arrayBuffer()),out=await PDFDocument.create();
+  const figs=[...$('pages').children],copies=await out.copyPages(src,figs.map(f=>+f.dataset.i));
+  for(let k=0;k<figs.length;k++){
+   const r=+figs[k].dataset.rot;
+   if(r){const p=src.getPage(+figs[k].dataset.i);p.setRotation(degrees(r));await place(out,p)}else out.addPage(copies[k]);
+  }
+  current.blob=new Blob([await out.save()],{type:'application/pdf'});current.pages=out.getPageCount();
+  await keep(current);
+  if(result&&result.id===current.id){result=current;thumb(result);state('Готово','Страниц: '+current.pages,1);$('msg').textContent='Изменения сохранены.'}
+  await fill();
+ }catch{ok=false;$('dname').textContent='Не удалось сохранить'}
+ $('apply').disabled=$('dsave').disabled=false;return ok;
+}
+function download(item){const a=el('a');a.href=URL.createObjectURL(item.blob);a.download=item.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function shut(){if(dirty&&$('close').textContent==='Закрыть'){$('close').textContent='Без сохранения?';return}dirty=false;$('dlg').classList.add('closing');setTimeout(()=>{$('dlg').close();$('dlg').classList.remove('closing')},240)}
+$('view').onclick=()=>open_(result);$('save').onclick=()=>download(result);
+$('apply').onclick=apply;$('dsave').onclick=async()=>{if(await apply())download(current)};$('close').onclick=shut;
+$('dlg').onclose=drop_;$('dlg').oncancel=e=>{e.preventDefault();shut()};
+
+// История (IndexedDB, при недоступности — до перезагрузки)
+const ready=new Promise(res=>{try{const r=indexedDB.open('rowad',1);r.onupgradeneeded=()=>r.result.createObjectStore('h',{keyPath:'id'});r.onsuccess=()=>res(db=r.result);r.onerror=()=>res()}catch{res()}});
+function tx(mode,fn){return new Promise((res,rej)=>{const t=db.transaction('h',mode),r=fn(t.objectStore('h'));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>rej(t.error)})}
+async function keep(item){
+ await ready;memory=memory.filter(m=>m.id!==item.id);
+ try{if(!db)throw 0;await tx('readwrite',s=>s.put(item))}catch{memory.push(item);$('msg').textContent+=' История сохранится только до перезагрузки.'}
+ await history_();
+}
+async function history_(){
+ await ready;let saved=[];
+ try{if(db)saved=await tx('readonly',s=>s.getAll())}catch{}
+ const all=[...new Map([...saved,...memory].map(i=>[i.id,i])).values()].sort((a,b)=>b.id-a.id);
+ const day=t=>new Date(t).toLocaleDateString('sv'),sum=f=>all.filter(f).reduce((n,i)=>n+i.pages,0);
+ const when=i=>new Date(i.id).toLocaleString('ru',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+ $('today').textContent=sum(i=>day(i.id)===day(Date.now()));
+ $('week').textContent=sum(i=>i.id>Date.now()-7*864e5);
+ $('data').hidden=!all.length;assembly(all[0]);
+ $('hist').hidden=!all.length;$('empty').hidden=!!all.length;
+ $('hist').replaceChildren(...all.map(item=>{
+  const li=el('li'),d=el('div');d.append(el('b',when(item)),el('span','страниц: '+item.pages,'mono'));
+  const btn=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
+  li.append(d,btn('Открыть',()=>open_(item)),btn('Скачать',()=>download(item)),btn('Удалить',async e=>{
+   if(e.target.textContent==='Удалить'){e.target.textContent='Точно?';return}
+   memory=memory.filter(m=>m.id!==item.id);if(db)await tx('readwrite',s=>s.delete(item.id));history_()}));
+  return li}));
+}
+history_();
+
+// Сборка: карточки товаров с фото
+let asmTurn=0;
+function picture(name){
+ const box=el('label','','pic'),inp=el('input'),show_=src=>{const im=el('img');im.src=src;im.alt=name;box.replaceChildren(im,inp)};
+ inp.type='file';inp.accept='image/*';inp.hidden=true;
+ const saved=store.get('rowad-ph:'+name);saved?show_(saved):box.append('+ фото',inp);
+ inp.onchange=async()=>{try{const b=await createImageBitmap(inp.files[0]),c=el('canvas'),m=Math.min(b.width,b.height);c.width=c.height=240;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,240,240);const u=c.toDataURL('image/jpeg',.8);store.set('rowad-ph:'+name,u);show_(u)}catch{}};
+ return box;
+}
+async function assembly(item){
+ const my=++asmTurn,box=$('asm');if(!item){box.replaceChildren();return}
+ let doc;
+ try{
+  doc=await pdf(item);const all=await linesOf(doc),a=area(),head=el('h2'),cards=[];
+  const count=()=>head.textContent=a?`Собрано ${cards.filter(c=>c.classList.contains('done')).length} из ${cards.length}`:'Заказы';
+  if(a){
+   const m=new Map();all.forEach((lines,i)=>{const p=product({lines},a);if(!m.has(p))m.set(p,[]);m.get(p).push(i+1)});
+   for(const [name,pages] of [...m].sort((x,y)=>y[1].length-x[1].length)){
+    const c=el('div','','card'),info=el('div'),side=el('div','','side'),key=`rowad-done:${item.id}:${name}`,t=el('button','Собрать','tick');
+    const set=v=>{c.classList.toggle('done',v);t.textContent=v?'✓ Собрано':'Собрать';count()};
+    info.append(el('b',name),el('span','стр. '+pages.join(', '),'mono'));side.append(el('strong',pages.length+' шт.'),t);c.append(picture(name),info,side);cards.push(c);
+    set(store.get(key)==='1');t.onclick=()=>{const v=!c.classList.contains('done');store.set(key,v?'1':'0');set(v)};
+   }
+  }else{
+   for(let n=1;n<=Math.min(doc.numPages,30);n++){
+    const c=el('div','','card'),pic=el('div','','pic'),cv=el('canvas'),info=el('div'),o=el('button','Открыть','tick');
+    pic.append(cv);await draw(doc,n,cv,72);info.append(el('b',all[n-1][0]?.t||'Накладная '+n),el('span','стр. '+n,'mono'));o.onclick=()=>open_(item);c.append(pic,info,o);cards.push(c);
+   }
+  }
+  if(my!==asmTurn)return;count();
+  const pick=button('Показать фото товаров и сборку',async()=>{current=item;$('dlg').showModal();await fill();goods(true)});pick.style.width='100%';
+  box.replaceChildren(head,...(a?[]:[pick]),...cards);
+ }catch{}finally{doc?.destroy()}
+}
+
+// Поля, текст, дубли
+function js(data){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return pdfjsLib.getDocument({data,isEvalSupported:false}).promise}
+async function inkBox(doc,n){
+ const p=await doc.getPage(n),v=p.getViewport({scale:1.5}),c=el('canvas');c.width=v.width;c.height=v.height;
+ const x=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:x,viewport:v}).promise;
+ const d=x.getImageData(0,0,c.width,c.height).data;let a=c.width,b=c.height,r=-1,z=-1;
+ for(let i=0;i<d.length;i+=4)if(d[i]<245||d[i+1]<245||d[i+2]<245){const u=i/4%c.width,w=i/4/c.width|0;a=Math.min(a,u);r=Math.max(r,u);b=Math.min(b,w);z=Math.max(z,w)}
+ if(r<0)return null;
+ const [x1,y1]=v.convertToPdfPoint(a-4,b-4),[x2,y2]=v.convertToPdfPoint(r+5,z+5);
+ return{x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.abs(x2-x1),height:Math.abs(y2-y1)};
+}
+async function linesOf(doc){
+ const out=[];
+ for(let n=1;n<=doc.numPages;n++){
+  const m=new Map();
+  for(const i of (await(await doc.getPage(n)).getTextContent()).items){if(!i.str.trim())continue;const y=Math.round(i.transform[5]);m.set(y,(m.has(y)?m.get(y)+' ':'')+i.str)}
+  out.push([...m].sort((a,b)=>b[0]-a[0]).map(([y,t])=>({y,t})));
+ }
+ return out;
+}
+function twins(all){const seen=new Set();return all.flatMap((l,i)=>{const k=l.map(x=>x.t).join('|');if(!k)return[];if(seen.has(k))return[i];seen.add(k);return[]})}
+
+// Товары: пользователь один раз отмечает строки с названием
+const figs=()=>[...$('pages').children];
+function show(goods){$('goods').hidden=!goods;$('pages').hidden=goods;$('bg').textContent=goods?'Страницы':'Товары'}
+let picked=null;
+const area=()=>{if(picked)return picked;try{return JSON.parse(store.get('rowad-area'))}catch{return null}};
+const product=(f,a)=>(f.lines||[]).filter(l=>l.y>=a.lo-3&&l.y<=a.hi+3).map(l=>l.t).join(' ')||'Не распознано';
+function button(text,fn){const b=el('button',text,'btn');b.onclick=fn;return b}
+function goods(pick){
+ const box=$('goods'),list=figs(),a=area();box.replaceChildren();show(true);
+ const first=list.find(f=>f.lines?.length);
+ if(!first){box.append(el('p','Текст не найден: возможно, в PDF только картинки или страницы ещё читаются.'));return}
+ if(pick||!a){
+  box.append(el('p','Отметьте строки с названием товара. Приложение запомнит это место.'));
+  first.lines.forEach(l=>{const lab=el('label'),c=el('input');c.type='checkbox';c.value=l.y;lab.append(c,' '+l.t);box.append(lab)});
+  box.append(button('Готово',()=>{const ys=[...box.querySelectorAll(':checked')].map(c=>+c.value);if(!ys.length)return;picked={lo:Math.min(...ys),hi:Math.max(...ys)};store.set('rowad-area',JSON.stringify(picked));goods();assembly(current)}));
+  return;
+ }
+ const count=new Map();list.forEach(f=>{const p=product(f,a);count.set(p,(count.get(p)||0)+1)});
+ const rows=[...count].sort((x,y)=>y[1]-x[1]),ul=el('ul');
+ rows.forEach(([name,n])=>{const li=el('li'),d=el('div',name);li.append(d,el('b',n+' стр.'));li.lastChild.style.flex='none';ul.append(li)});
+ const copy=button('Скопировать список',async()=>{try{await navigator.clipboard.writeText(rows.map(r=>r.join(' — ')).join('\n'));copy.textContent='Скопировано'}catch{copy.textContent='Не удалось скопировать'}});
+ box.append(el('p','Сборочный лист: страниц на каждый товар.'),ul,button('Сортировать страницы по товару',()=>{figs().sort((x,y)=>product(x,a).localeCompare(product(y,a),'ru',{numeric:true})).forEach(f=>$('pages').append(f));mark(true);show(false)}),' ',copy,' ',button('Изменить строки',()=>goods(true)));
+}
+$('bg').onclick=()=>$('goods').hidden?goods():show(false);
+$('q').oninput=()=>{show(false);const q=$('q').value.trim().toLowerCase();figs().forEach(f=>f.hidden=!!q&&!(f.text||'').toLowerCase().includes(q))};
+$('dups').onclick=()=>{figs().filter(f=>f.classList.contains('dup')).forEach(f=>f.remove());$('dups').hidden=true;mark(true)};
+
+// A4, печать, отправка
+$('a4').onclick=async()=>{
+ if(!await apply())return;
+ const{PDFDocument}=PDFLib,out=await PDFDocument.create(),src=await PDFDocument.load(await current.blob.arrayBuffer()),ps=await out.embedPdf(src,src.getPageIndices());
+ const x=(595.28-2*W)/2,y=(841.89-2*H)/2;let pg;
+ ps.forEach((p,i)=>{if(i%4===0)pg=out.addPage([595.28,841.89]);pg.drawPage(p,{x:x+i%2*W,y:y+(i%4<2?H:0),width:W,height:H})});
+ download({name:'a4-'+current.name,blob:new Blob([await out.save()],{type:'application/pdf'})});
+};
+const fileOf=i=>new File([i.blob],i.name,{type:'application/pdf'});
+if(matchMedia('(pointer:fine)').matches){$('print').hidden=false;$('print').onclick=async()=>{
+ if(!await apply())return;
+ $('printer')?.remove();const f=el('iframe');f.id='printer';f.style.cssText='position:fixed;width:0;height:0;border:0';f.src=URL.createObjectURL(current.blob);f.onload=()=>f.contentWindow.print();document.body.append(f)}}
+if(navigator.canShare?.({files:[new File([''],'a.pdf',{type:'application/pdf'})]})){$('share').hidden=false;$('share').onclick=async()=>{
+ if(!await apply())return;
+ try{await navigator.share({files:[fileOf(current)]})}catch(e){if(e.name!=='AbortError')$('dname').textContent='Нажмите ещё раз'}}}
+$('crop').checked=store.get('rowad-crop')==='1';
+$('crop').onchange=()=>{store.set('rowad-crop',$('crop').checked?'1':'0');if(result&&queue.length){reset();render()}};
+if(location.protocol==='https:'){navigator.serviceWorker?.register('./sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
